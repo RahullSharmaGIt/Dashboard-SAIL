@@ -36,18 +36,17 @@ export function DatabaseExplorer({
   currentSortDirection,
 }: Props) {
   return (
-    
     <div className="space-y-6">
-      <section className="rounded-3xl border border-white/10 bg-slate-950/60 p-6 shadow-2xl shadow-slate-950/30 backdrop-blur">
+      <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl shadow-slate-950/10 backdrop-blur dark:border-white/10 dark:bg-slate-950/60 dark:shadow-slate-950/30">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="space-y-2">
-            <p className="text-sm uppercase tracking-[0.3em] text-cyan-300/80">Database explorer</p>
-            <h1 className="text-3xl font-semibold text-white">Postgres rows from `{tableName}`</h1>
-            <p className="max-w-2xl text-sm text-slate-300">
+            <p className="text-sm uppercase tracking-[0.3em] text-cyan-700/80 dark:text-cyan-300/80">Database explorer</p>
+            <h1 className="text-3xl font-semibold text-slate-900 dark:text-white">Postgres rows from `{tableName}`</h1>
+            <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-300">
               Filter and sort data from your Docker Postgres database directly from the Next.js home page.
             </p>
           </div>
-          <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/10 px-4 py-3 text-sm text-cyan-100">
+          <div className="rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm text-cyan-900 dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-cyan-100">
             {totalCount} total rows
           </div>
         </div>
@@ -55,23 +54,23 @@ export function DatabaseExplorer({
         <form className="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-5" method="get">
           {/* Keep the controls in a GET form so each change becomes a shareable URL state. */}
           <label className="space-y-2">
-            <span className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Search</span>
+            <span className="text-xs font-medium uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">Search</span>
             <input
               name="search"
               defaultValue={currentSearch}
               placeholder="Search name, category, status"
               onChange={(event) => event.currentTarget.form?.requestSubmit()}
-              className="w-full rounded-2xl border border-white/10 bg-slate-900/80 px-4 py-3 text-sm text-white outline-none ring-0 placeholder:text-slate-500"
+              className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none ring-0 placeholder:text-slate-400 dark:border-white/10 dark:bg-slate-900/80 dark:text-white dark:placeholder:text-slate-500"
             />
           </label>
 
           <label className="space-y-2">
-            <span className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Category</span>
+            <span className="text-xs font-medium uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">Category</span>
             <select
               name="category"
               defaultValue={currentCategory}
               onChange={(event) => event.currentTarget.form?.requestSubmit()}
-              className="w-full rounded-2xl border border-white/10 bg-slate-900/80 px-4 py-3 text-sm text-white outline-none"
+              className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none dark:border-white/10 dark:bg-slate-900/80 dark:text-white"
             >
               <option value="all">All categories</option>
               {categories.map((category) => (
@@ -83,12 +82,12 @@ export function DatabaseExplorer({
           </label>
 
           <label className="space-y-2">
-            <span className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Status</span>
+            <span className="text-xs font-medium uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">Status</span>
             <select
               name="status"
               defaultValue={currentStatus}
               onChange={(event) => event.currentTarget.form?.requestSubmit()}
-              className="w-full rounded-2xl border border-white/10 bg-slate-900/80 px-4 py-3 text-sm text-white outline-none"
+              className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none dark:border-white/10 dark:bg-slate-900/80 dark:text-white"
             >
               <option value="all">All statuses</option>
               {statuses.map((status) => (
@@ -100,12 +99,12 @@ export function DatabaseExplorer({
           </label>
 
           <label className="space-y-2">
-            <span className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Sort by</span>
+            <span className="text-xs font-medium uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">Sort by</span>
             <select
               name="sortBy"
               defaultValue={currentSortBy}
               onChange={(event) => event.currentTarget.form?.requestSubmit()}
-              className="w-full rounded-2xl border border-white/10 bg-slate-900/80 px-4 py-3 text-sm text-white outline-none"
+              className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none dark:border-white/10 dark:bg-slate-900/80 dark:text-white"
             >
               <option value="created_at">Created at</option>
               <option value="updated_at">Updated at</option>
@@ -118,12 +117,12 @@ export function DatabaseExplorer({
           </label>
 
           <label className="space-y-2">
-            <span className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Direction</span>
+            <span className="text-xs font-medium uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">Direction</span>
             <select
               name="sortDirection"
               defaultValue={currentSortDirection}
               onChange={(event) => event.currentTarget.form?.requestSubmit()}
-              className="w-full rounded-2xl border border-white/10 bg-slate-900/80 px-4 py-3 text-sm text-white outline-none"
+              className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none dark:border-white/10 dark:bg-slate-900/80 dark:text-white"
             >
               <option value="desc">Descending</option>
               <option value="asc">Ascending</option>
@@ -133,29 +132,29 @@ export function DatabaseExplorer({
         </form>
       </section>
 
-      <section className="overflow-hidden rounded-3xl border border-white/10 bg-white/5 shadow-xl shadow-slate-950/20">
-        <div className="border-b border-white/10 px-6 py-4">
-          <p className="text-sm text-slate-300">
+      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-950/10 dark:border-white/10 dark:bg-white/5 dark:shadow-slate-950/20">
+        <div className="border-b border-slate-200 px-6 py-4 dark:border-white/10">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             Showing {rows.length} row{rows.length === 1 ? "" : "s"} with {columns.length} visible columns
           </p>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-white/10">
-            <thead className="bg-slate-950/50">
+          <table className="min-w-full divide-y divide-slate-200 dark:divide-white/10">
+            <thead className="bg-slate-50 dark:bg-slate-950/50">
               <tr>
                 {columns.map((column) => (
-                  <th key={column} className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
+                  <th key={column} className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-600 dark:text-slate-400">
                     {column.replaceAll("_", " ")}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/10 bg-slate-950/20">
+            <tbody className="divide-y divide-slate-200 bg-white dark:divide-white/10 dark:bg-slate-950/20">
               {rows.map((row, index) => (
-                <tr key={String(row.id ?? index)} className="transition-colors hover:bg-white/5">
+                <tr key={String(row.id ?? index)} className="transition-colors hover:bg-slate-50 dark:hover:bg-white/5">
                   {columns.map((column) => (
-                    <td key={`${String(row.id ?? index)}-${column}`} className="whitespace-nowrap px-6 py-4 text-sm text-slate-200">
+                    <td key={`${String(row.id ?? index)}-${column}`} className="whitespace-nowrap px-6 py-4 text-sm text-slate-900 dark:text-slate-200">
                       {readValue(row, column)}
                     </td>
                   ))}
@@ -163,7 +162,7 @@ export function DatabaseExplorer({
               ))}
               {rows.length === 0 ? (
                 <tr>
-                  <td className="px-6 py-10 text-sm text-slate-400" colSpan={columns.length}>
+                  <td className="px-6 py-10 text-sm text-slate-500 dark:text-slate-400" colSpan={columns.length}>
                     No rows matched the current filters. Try clearing the search or switching the sort order.
                   </td>
                 </tr>
@@ -173,8 +172,8 @@ export function DatabaseExplorer({
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center gap-3 text-sm text-slate-400">
-        <Link href="/" className="rounded-full border border-white/10 px-4 py-2 text-slate-200 transition hover:bg-white/5">
+      <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+        <Link href="/" className="rounded-full border border-slate-300 px-4 py-2 text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">
           Reset filters
         </Link>
         <span>Data source: Docker Postgres via `DATABASE_URL`.</span>

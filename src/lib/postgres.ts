@@ -14,7 +14,9 @@ function getDatabaseUrl() {
   const url = process.env.DATABASE_URL;
 
   if (!url) {
-    throw new Error("DATABASE_URL is missing. Set it to your Docker Postgres connection string.");
+    throw new Error(
+      "DATABASE_URL is missing. Set it to your Neon (or Postgres) connection string in an .env file."
+    );
   }
 
   return url;

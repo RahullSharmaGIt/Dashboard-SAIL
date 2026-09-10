@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { NlpChart } from "@/components/nlp/NlpChart";
 
 type NlpResult = {
   parsedQuery: { intent: string; filters: Record<string, string | number>; groupBy?: string; sort?: string; limit?: number };
@@ -145,6 +146,14 @@ function AnswerCard({ answer }: { answer: NlpResult }) {
           <p className="text-4xl font-bold tracking-tight text-brand-500">
             {formatAmount(Number(rows[0]?.[amountKey] ?? 0))}
           </p>
+        </div>
+      ) : answer.visualization.type === "bar" || answer.visualization.type === "pie" || answer.visualization.type === "line" ? (
+        <div className="mt-5">
+          <NlpChart
+            type={answer.visualization.type}
+            labels={rows.map((row) => String(row[answer.result.columns[0]] ?? "Unknown"))}
+            values={rows.map((row) => Number(row[amountKey] ?? 0))}
+          />
         </div>
       ) : (
         <div className="mt-5 space-y-3">

@@ -1,4 +1,4 @@
-import { getPool, isSafeIdentifier } from "@/lib/postgres";
+import { getPool, isSafeIdentifier } from "./postgres";
 import type { PoolClient } from "pg";
 
 export const NLP_FIELDS = [
@@ -37,12 +37,15 @@ export type ParsedNlpQuery = {
   groupBy?: NlpField;
   sort?: "asc" | "desc";
   limit?: number;
+  visualization?: "bar" | "pie" | "line";
 };
+
+export type VisualizationType = "bar" | "pie" | "line" | "table" | "kpi";
 
 export type NlpResponse = {
   parsedQuery: ParsedNlpQuery;
   result: { columns: string[]; rows: Array<Record<string, string | number | null>>; total?: number };
-  visualization: { type: "bar" | "donut" | "line" | "horizontalBar" | "table" | "kpi" };
+  visualization: { type: VisualizationType };
   explanation: string;
 };
 
@@ -140,6 +143,13 @@ const FIELD_ALIASES: Record<string, NlpField> = {
   employee_id: "employee_id",
 };
 
+const VISUALIZATION_ALIASES: Record<string, "bar" | "pie" | "line"> = {
+  bar: "bar",
+  pie: "pie",
+  donut: "pie",
+  line: "line",
+};
+
 const PLANT_ALIASES: Record<string, string> = {
   bokaro: "Plant A",
   bhilai: "Plant B",
@@ -202,7 +212,8 @@ export function validateParsedQuery(value: unknown): ParsedNlpQuery {
   }
 
   const sort = input.sort === "asc" ? "asc" : "desc";
-  return { intent, filters, groupBy, sort, limit };
+  const visualization = typeof input.visualization === "string" ? VISUALIZATION_ALIASES[input.visualization.toLowerCase()] : undefined;
+  return { intent, filters, groupBy, sort, limit, visualization };
 }
 
 async function parseQuestion(question: string): Promise<ParsedNlpQuery> {
@@ -236,6 +247,7 @@ Rules:
 - For totals/sum questions ("Total travel...", "How much was spent..."), use intent "total_expense".
 - For averages, use "average_expense". For highest, use "highest_expense". For lowest, use "lowest_expense".
 - For trend over time, use "monthly_trend". For comparison across groups, use "comparison".
+- Set visualization to "line" for time trends, "pie" for distribution/breakdown/share questions, and "bar" for comparisons/rankings.
 - Only include filters explicitly specified in the question.
 - If no grouping is needed, use null for groupBy.
 - Return valid JSON only.`;
@@ -335,9 +347,9 @@ async function discoverColumns(client: PoolClient) {
 
 export function visualizationFor(query: ParsedNlpQuery): NlpResponse["visualization"] {
   if (!query.groupBy && (query.intent === "total_expense" || query.intent === "average_expense" || query.intent === "highest_expense" || query.intent === "lowest_expense")) return { type: "kpi" };
+  if (query.visualization) return { type: query.visualization };
   if (query.intent === "monthly_trend") return { type: "line" };
-  if (query.intent === "employee_expense" || query.intent === "top_expenses") return { type: "horizontalBar" };
-  if (query.intent === "comparison" || query.groupBy) return { type: query.groupBy === "expense_category" ? "donut" : "bar" };
+  if (query.intent === "employee_expense" || query.intent === "top_expenses" || query.intent === "comparison" || query.groupBy) return { type: "bar" };
   return { type: "table" };
 }
 
@@ -417,7 +429,10 @@ async function executeAnalyticsQuery(query: ParsedNlpQuery): Promise<NlpResponse
     const effectiveGroup = groupColumn ?? columnMap.department ?? columnMap.employee_name ?? columnMap.expense_category;
     if (!effectiveGroup) throw new Error("The database has no supported grouping field.");
     const selectedGroup = quoteIdentifier(effectiveGroup);
-    const result = await client.query<{ label: string | null; value: string | null }>(`select ${selectedGroup} as label, sum(${amount})::text as value from ${table} ${whereSql} group by ${selectedGroup} order by sum(${amount}) ${order} limit ${query.limit}`, values);
+    const orderBy = query.intent === "monthly_trend" && columnMap.expense_date
+      ? `min(${quoteIdentifier(columnMap.expense_date)}) asc`
+      : `sum(${amount}) ${order}`;
+    const result = await client.query<{ label: string | null; value: string | null }>(`select ${selectedGroup} as label, sum(${amount})::text as value from ${table} ${whereSql} group by ${selectedGroup} order by ${orderBy} limit ${query.limit}`, values);
     return { columns: [query.groupBy ?? "group", "amount"], rows: result.rows.map((row) => ({ [query.groupBy ?? "group"]: row.label, amount: Number(row.value ?? 0) })) };
   } finally {
     client.release();
