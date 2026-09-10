@@ -8,8 +8,9 @@
 6. `executeAnalyticsQuery` obtains a pooled client from `src/lib/postgres.ts` and discovers `DATABASE_TABLE` columns through `information_schema`.
 7. The executor maps canonical expenditure fields to real columns, checks requested filter values with parameterized lookups, and builds only application-owned SQL. The LLM cannot supply SQL or identifiers.
 8. The executor runs the appropriate aggregate, grouping, trend, top-expense, or filtered-record query and returns a compact serializable result.
-9. `visualizationFor` maps the intent to `kpi`, `bar`, `donut`, `line`, `horizontalBar`, or `table`. The client renders the answer without a duplicate data layer.
+9. `visualizationFor` maps the intent to `kpi`, `bar`, `pie`, `line`, or `table`. The client passes chart results to `NlpChart`, which reuses the installed ApexCharts integration.
 10. Existing `DatabaseExplorer` remains the direct table view. Its GET form sends filters and sorting back to `src/app/(admin)/page.tsx`, which calls `loadExplorerState` again with URL state.
+11. `src/lib/nlp-query.test.ts` validates one comparison/bar, distribution/pie, and time-trend/line interpretation without connecting to PostgreSQL.
 
 ## Configuration
 

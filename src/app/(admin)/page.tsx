@@ -5,7 +5,7 @@ import { AskYourData } from "@/components/nlp/AskYourData";
 import { loadExplorerState } from "@/lib/data-explorer";
 
 export const metadata: Metadata = {
-  title: "Database Explorer | TailAdmin",
+  title: "Database Explorer | SailDash",
   description: "Explore and filter Postgres data from the home page.",
 };
 

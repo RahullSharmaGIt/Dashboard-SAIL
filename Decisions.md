@@ -10,3 +10,7 @@
 - Return a compact result plus a visualization hint so the dashboard can render the answer without sending raw records to the model.
 - Add `AskYourData` to the existing home page because this feature extends the current dashboard instead of creating a second dashboard system.
 - Require `OPENAI_API_KEY` only on the server and allow `OPENAI_MODEL` to override the default because the project has no existing provider configuration.
+- Reuse the installed ApexCharts dependency through one `NlpChart` component because the dashboard already uses ApexCharts and separate chart implementations would duplicate configuration.
+- Let the LLM provide a validated `visualization` hint, then apply intent fallbacks in `visualizationFor` because chart wording is semantic but must remain deterministic when the model omits the field.
+- Normalize `donut` to `pie` because the requested public chart vocabulary is bar, pie, and line while ApexCharts can render the pie visualization directly.
+- Order monthly trends by the earliest expense date instead of aggregate amount because a time-series chart must read chronologically even when the query's ranking sort is descending.
