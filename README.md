@@ -2,6 +2,128 @@
 
 ![SailDash - Next.js Dashboard Preview](./banner.png)
 
+## Architecture & End-to-End Flow
+
+This project combines a **Next.js App Router** dashboard with a **Natural Language Analytics** pipeline and a **PostgreSQL Database Explorer**. The LLM is strictly limited to translating English questions into validated JSON—all SQL queries are built safely on the server using discovered schema identifiers and parameterized values.
+
+### System Flow Diagram
+
+```mermaid
+flowchart TD
+    User["User (Browser)"] --> Home["src/app/(admin)/page.tsx (Server Component)"]
+
+    subgraph HomePage["Home Dashboard"]
+        Home -->|"Loads initial table state"| ExplorerLoader["src/lib/data-explorer.ts: loadExplorerState()"]
+        ExplorerLoader -->|"connectPostgres()"| PgPool["src/lib/postgres.ts (pg Pool)"]
+        PgPool <-->|"SQL: information_schema + SELECT"| Postgres[("PostgreSQL (Docker: SAIL)")]
+        ExplorerLoader -->|"Props: rows, columns, filters"| ExplorerUI["src/components/database/DatabaseExplorer.tsx"]
+        Home -->|"Mounts"| AskUI["src/components/nlp/AskYourData.tsx"]
+    end
+
+    subgraph NlpPipeline["Natural Language Analytics Flow"]
+        AskUI -->|"1. POST /api/nlp/query { question }"| ApiRoute["src/app/api/nlp/query/route.ts"]
+        ApiRoute -->|"2. answerExpenditureQuestion(question)"| NlpCore["src/lib/nlp-query.ts"]
+        NlpCore -->|"3. parseQuestion() -> requestGemini() / OpenAI"| LLM["LLM Provider (Gemini / OpenAI)"]
+        LLM -->|"4. Raw JSON { intent, filters, groupBy, sort, limit }"| Validator["5. validateParsedQuery()"]
+        Validator -->|"6. executeAnalyticsQuery()"| SchemaCheck["discoverColumns() via information_schema"]
+        SchemaCheck -->|"7. Case-insensitive filter check & PLANT_ALIASES"| PgPool
+        PgPool -->|"8. Parameterized Aggregate / Group SQL"| Postgres
+        Postgres -->|"9. Compact Result Rows"| Formatter["10. visualizationFor() + formatCurrencyINR()"]
+        Formatter -->|"11. JSON { parsedQuery, result, visualization, explanation }"| AskUI
+        AskUI -->|"12. Renders Structured Query + KPI / Bar Chart"| User
+    end
+```
+
+### Step-by-Step Sequence (NLP Query)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant UI as AskYourData.tsx
+    participant API as /api/nlp/query
+    participant NLP as nlp-query.ts
+    participant LLM as Gemini / OpenAI
+    participant DB as PostgreSQL
+
+    U->>UI: Types "Total travel expenditure in Bokaro during 2025?"
+    UI->>API: POST { question }
+    API->>NLP: answerExpenditureQuestion(question)
+    NLP->>LLM: System prompt + allowed intents/fields + question
+    LLM-->>NLP: JSON { intent, filters, groupBy, sort, limit }
+    NLP->>NLP: validateParsedQuery() (whitelist intents, fields, limits)
+    NLP->>DB: discoverColumns() from information_schema.columns
+    NLP->>DB: Verify filter values (ILIKE + PLANT_ALIASES fallback)
+    NLP->>DB: Execute parameterized SQL (SUM/AVG/MAX/MIN/GROUP BY)
+    DB-->>NLP: Aggregated numeric/row result
+    NLP-->>API: { parsedQuery, result, visualization, explanation }
+    API-->>UI: HTTP 200 JSON
+    UI-->>U: Displays Structured Query card + ₹22.57 Lakh KPI / Chart
+```
+
+---
+
+### Detailed Step-by-Step Breakdown
+
+#### Flow A: Natural Language Analytics (`AskYourData`)
+1. **Home Page Mount ([src/app/(admin)/page.tsx](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/app/(admin)/page.tsx)):**
+   Renders `<AskYourData />` above `<DatabaseExplorer />`.
+2. **User Input & Submission ([src/components/nlp/AskYourData.tsx](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/components/nlp/AskYourData.tsx)):**
+   Stores the user's question (or pre-filled example pill) and sends `POST /api/nlp/query` with `{ question }`. Manages loading and error states.
+3. **API Gateway ([src/app/api/nlp/query/route.ts](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/app/api/nlp/query/route.ts)):**
+   Validates that `question` is a string and delegates to `answerExpenditureQuestion(question)`. Catches errors and returns clean JSON `{ error }` responses without exposing SQL or stack traces.
+4. **LLM Question Parsing ([src/lib/nlp-query.ts](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/lib/nlp-query.ts) — `parseQuestion` & `requestGemini`):**
+   - Rejects empty questions.
+   - Selects the provider (`gemini` or `openai`) from `LLM_PROVIDER` / model name.
+   - Sends only the question and the allowed vocabulary (`INTENTS` and `NLP_FIELDS`) to the model.
+   - For Gemini, `requestGemini` automatically falls back across healthy models (`gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-flash-latest`) if a model returns `429`, `500`, or `503`.
+5. **Runtime Validation (`validateParsedQuery`):**
+   - Normalizes intent and field aliases (e.g., `total` → `total_expense`, `category` → `expense_category`).
+   - Whitelists `intent`, `filters`, `groupBy`, `sort` (`asc`/`desc`), and `limit` (`1–50`).
+   - Rejects unsupported intents or malformed payloads before any database call.
+6. **Schema Discovery (`discoverColumns`):**
+   Obtains a pooled client via `getPool()` ([src/lib/postgres.ts](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/lib/postgres.ts)) and queries `information_schema.columns` for `DATABASE_TABLE` (default `records`, configured to `expense_records`). Maps canonical fields to real column names (e.g., `category` ↔ `expense_category`).
+7. **Filter Verification & Safe SQL Execution (`executeAnalyticsQuery`):**
+   - Checks each requested filter value against the database using `ILIKE` (and `PLANT_ALIASES` such as `Bokaro` → `Plant A` if needed). Throws a friendly error if no matching value exists.
+   - Builds application-owned, parameterized SQL (`$1, $2, ...`) using `LOWER("col"::text) = LOWER($n)` for text filters and `=` for numeric fields (`year`, `amount`).
+   - Runs the appropriate aggregate (`SUM`, `AVG`, `MAX`, `MIN`), `GROUP BY` comparison/trend, or `SELECT * ... LIMIT` query.
+8. **Formatting & Visualization Hint (`visualizationFor` & `formatCurrencyINR`):**
+   Maps the intent to `kpi`, `bar`, `donut`, `line`, `horizontalBar`, or `table`, formats currency in INR (`₹`, `Lakh`, `Cr`), and returns `{ parsedQuery, result, visualization, explanation }` to the client.
+9. **Dashboard Rendering (`AnswerCard` in `AskYourData.tsx`):**
+   Displays the natural-language summary, the **Structured Query** breakdown (`intent`, `filters`, `groupBy`), and either a large KPI value or proportional horizontal bars.
+
+#### Flow B: Direct Table View (`DatabaseExplorer`)
+1. **Server-Side Load ([src/app/(admin)/page.tsx](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/app/(admin)/page.tsx)):**
+   Reads URL `searchParams` (`search`, `category`, `status`, `sortBy`, `sortDirection`, `pageSize`, `table`) and calls `loadExplorerState(searchParams)`.
+2. **Query Builder ([src/lib/data-explorer.ts](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/lib/data-explorer.ts)):**
+   Connects via `connectPostgres()` ([src/lib/postgres.ts](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/lib/postgres.ts))—which also unwraps Node `AggregateError` into a clean error if Postgres is offline—discovers available tables and columns, and returns paginated rows, total count, and distinct filter options.
+3. **Interactive GET Form ([src/components/database/DatabaseExplorer.tsx](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/components/database/DatabaseExplorer.tsx)):**
+   Renders the table and filter controls inside a `<form method="get">` so every search, filter, or sort action updates the URL and triggers a fresh server render.
+
+---
+
+### Module Connection Map
+
+| File | Role | Called By | Calls / Connects To |
+| :--- | :--- | :--- | :--- |
+| [src/app/(admin)/page.tsx](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/app/(admin)/page.tsx) | Home page Server Component | Next.js App Router | `loadExplorerState`, `AskYourData`, `DatabaseExplorer` |
+| [src/components/nlp/AskYourData.tsx](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/components/nlp/AskYourData.tsx) | NLP question input & answer UI | `Home` | `POST /api/nlp/query` |
+| [src/app/api/nlp/query/route.ts](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/app/api/nlp/query/route.ts) | REST endpoint for NLP queries | `AskYourData.tsx` | `answerExpenditureQuestion` |
+| [src/lib/nlp-query.ts](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/lib/nlp-query.ts) | LLM parsing, validation & SQL execution | `/api/nlp/query` | Gemini / OpenAI API, `getPool()` |
+| [src/lib/data-explorer.ts](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/lib/data-explorer.ts) | Table discovery, filtering & pagination | `Home` | `connectPostgres()` |
+| [src/lib/postgres.ts](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/lib/postgres.ts) | Shared `pg` connection pool & safety checks | `nlp-query.ts`, `data-explorer.ts` | PostgreSQL (`DATABASE_URL`) |
+| [src/components/database/DatabaseExplorer.tsx](file:///Users/rahulsharma/Documents/Antigravity%20Apps/SAIL/free-nextjs-admin-dashboard-main/src/components/database/DatabaseExplorer.tsx) | Interactive table & URL-based filters | `Home` | `GET /` (URL `searchParams`) |
+
+---
+
+### Configuration (`.env`)
+
+- `DATABASE_URL`: PostgreSQL connection string (e.g., `postgresql://postgres:postgres@localhost:5432/postgres`). Ensure the Docker container is running (`docker start SAIL`).
+- `DATABASE_TABLE`: Target table name (defaults to `records`; set to `expense_records` in `.env`).
+- `LLM_PROVIDER`: `gemini` or `openai` (inferred from model name when omitted).
+- `GEMINI_API_KEY` / `GEMINI_MODEL`: Server-side Gemini key and model ID (e.g., `gemini-3.6-flash`).
+- `OPENAI_API_KEY` / `OPENAI_MODEL`: Server-side OpenAI key and model ID (defaults to `gpt-4o-mini`).
+
 ## Installation
 
 ### Prerequisites
