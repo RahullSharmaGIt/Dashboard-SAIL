@@ -35,6 +35,18 @@ export function getPool() {
   return globalThis.__sailPostgresPool.pool;
 }
 
+export async function connectPostgres() {
+  try {
+    return await getPool().connect();
+  } catch (error) {
+    if (error instanceof AggregateError) {
+      const firstMessage = error.errors?.[0] instanceof Error ? error.errors[0].message : "Connection refused";
+      throw new Error(`Unable to connect to PostgreSQL (${firstMessage}). Ensure your Postgres container is running.`);
+    }
+    throw error;
+  }
+}
+
 export function isSafeIdentifier(value: string) {
   return /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(value);
 }

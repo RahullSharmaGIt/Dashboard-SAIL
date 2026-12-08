@@ -1,4 +1,4 @@
-import { getPool, isSafeIdentifier } from "@/lib/postgres";
+import { connectPostgres, isSafeIdentifier } from "@/lib/postgres";
 
 export type SortDirection = "asc" | "desc";
 export type SortField = "id" | "name" | "category" | "status" | "amount" | "created_at" | "updated_at";
@@ -46,8 +46,7 @@ export async function loadExplorerState(searchParams: Record<string, string | st
   const status = typeof searchParams.status === "string" && searchParams.status !== "all" ? searchParams.status : undefined;
   const search = typeof searchParams.search === "string" ? searchParams.search.trim() : "";
 
-  const pool = getPool();
-  const client = await pool.connect();
+  const client = await connectPostgres();
 
   try {
     const tableCandidates = await client.query<{ table_name: string }>(

@@ -34,7 +34,7 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
-  ],
+, "src/app/(admin)/prom/page.js", "src/app/(admin)/prom/page.js"  ],
   "exclude": [
     "node_modules"
   ]
